@@ -1,0 +1,293 @@
+﻿@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
+
+    :root {
+        --ink: #20232d;
+        --muted: #666879;
+        --coral: #ff705e;
+        --orange: #ffad50;
+        --cream: #fffaf0;
+        --lavender: #eee9ff;
+    }
+    html, body, [class*="css"] { font-family: 'DM Sans', sans-serif; }
+    .stApp {
+        background:
+            radial-gradient(ellipse at 8% 5%, rgba(255, 194, 120, .30), transparent 27%),
+            radial-gradient(ellipse at 89% 11%, rgba(184, 166, 255, .27), transparent 28%),
+            linear-gradient(135deg, #fffaf2 0%, #fff7f1 50%, #f8f5ff 100%);
+        color: var(--ink);
+    }
+    [data-testid="stHeader"] { background: transparent; }
+    [data-testid="stToolbar"] { right: 1rem; }
+    .block-container { max-width: 1180px; padding: 1.6rem 2rem 3rem; }
+    .brand {
+        display: inline-flex; align-items: center; gap: .55rem;
+        color: var(--ink); font-family: 'Manrope', sans-serif;
+        font-weight: 800; font-size: 1.08rem; letter-spacing: -.04em;
+    }
+    .brand-mark {
+        width: 34px; height: 34px; display: grid; place-items: center;
+        border-radius: 12px; background: linear-gradient(145deg, #ff9468, #ffbf68);
+        box-shadow: 0 7px 18px rgba(255, 125, 91, .25); font-size: 18px;
+    }
+    .hero { padding: 5.2rem 2.2rem 2rem 0; }
+    .eyebrow {
+        display: inline-flex; align-items: center; gap: .45rem;
+        padding: .48rem .8rem; border: 1px solid rgba(255,112,94,.2);
+        border-radius: 999px; background: rgba(255,255,255,.65);
+        color: #b75043; font-size: .8rem; font-weight: 700; letter-spacing: .02em;
+    }
+    .hero h1 {
+        margin: 1.35rem 0 .95rem; max-width: 620px;
+        font-family: 'Manrope', sans-serif; font-size: clamp(3rem, 6.2vw, 5.15rem);
+        line-height: 1.02; letter-spacing: -.075em; font-weight: 800; color: #20232d;
+    }
+    .hero h1 span {
+        background: linear-gradient(100deg, #f16c5e 5%, #ef9a43 52%, #9b7bed 100%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero-copy { max-width: 485px; color: var(--muted); font-size: 1.08rem; line-height: 1.75; }
+    .hero-note { margin-top: 2rem; color: #737180; font-size: .88rem; }
+    .hero-note strong { color: #333341; }
+    .auth-card, .st-key-auth_card {
+        margin: 2.4rem auto 0; max-width: 440px; padding: 2rem 2rem 1.55rem;
+        border: 1px solid rgba(255,255,255,.86); border-radius: 26px;
+        background: rgba(255,255,255,.82); box-shadow: 0 24px 70px rgba(58,43,69,.11);
+        backdrop-filter: blur(14px);
+    }
+    .card-kicker { color: #a46b50; font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .card-title { margin: .35rem 0 .3rem; font: 800 1.65rem 'Manrope', sans-serif; letter-spacing: -.055em; color: var(--ink); }
+    .card-subtitle { margin-bottom: 1.2rem; color: #777786; font-size: .9rem; }
+    div[data-testid="stTabs"] button[role="tab"] { font-weight: 700; }
+    div[data-testid="stTabs"] button[aria-selected="true"] { color: #d95d50; }
+    div[data-testid="stTabs"] [data-baseweb="tab-highlight"] { background-color: #ff8066; }
+    div[data-testid="stTextInput"] label, div[data-testid="stTextInput"] label p { color: #444553; font-size: .84rem; font-weight: 600; }
+    div[data-testid="stTextInput"] input {
+        min-height: 46px; border: 1px solid #e9e5e2; border-radius: 12px;
+        background: #fffdfa; color: var(--ink);
+    }
+    div[data-testid="stTextInput"] input:focus { border-color: #f58a71; box-shadow: 0 0 0 3px rgba(245,138,113,.12); }
+    .stButton > button[kind="primary"] {
+        min-height: 48px; border: 0; border-radius: 13px;
+        background: linear-gradient(100deg, #f47562, #f6a44f); color: white;
+        font-weight: 700; box-shadow: 0 10px 22px rgba(239,119,88,.22);
+        transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .stButton > button[kind="primary"]:hover { transform: translateY(-1px); box-shadow: 0 13px 25px rgba(239,119,88,.3); color: white; border: 0; }
+    .stCaption, [data-testid="stCaptionContainer"] { color: #858391; }
+    .food-card {
+        margin: 3.2rem 0 0 1rem; min-height: 440px; position: relative; overflow: hidden;
+        display: flex; flex-direction: column; justify-content: space-between;
+        padding: 1.5rem; border-radius: 30px;
+        background: linear-gradient(145deg, #fff0c4 0%, #ffd17c 42%, #f5a27a 72%, #bddd99 100%);
+        box-shadow: 0 24px 65px rgba(82,55,62,.13);
+    }
+    .food-orbit { position: absolute; width: 320px; height: 320px; border-radius: 50%; top: 82px; left: 50%; transform: translateX(-50%); background: rgba(255,255,255,.43); }
+    .food-orbit:before, .food-orbit:after { content: ''; position: absolute; border: 1px solid rgba(255,255,255,.8); border-radius: 50%; inset: 20px; }
+    .food-orbit:after { inset: 43px; }
+    .food-emoji { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%,-48%); font-size: 9.4rem; filter: drop-shadow(0 20px 15px rgba(94,58,34,.17)); }
+    .food-spark { position: absolute; z-index: 2; font-size: 1.75rem; }
+    .spark-one { top: 31%; left: 18%; } .spark-two { top: 39%; right: 17%; } .spark-three { bottom: 28%; left: 24%; }
+    .food-top, .food-bottom { position: relative; z-index: 3; display: flex; justify-content: space-between; align-items: center; }
+    .food-label { padding: .48rem .75rem; border: 1px solid rgba(255,255,255,.78); border-radius: 999px; background: rgba(255,255,255,.6); color: #554e5f; font-size: .75rem; font-weight: 700; }
+    .food-bottom-copy { color: #494653; font: 700 1.1rem 'Manrope', sans-serif; }
+    .food-bottom-copy small { display: block; margin-top: .2rem; color: #716b79; font: 400 .8rem 'DM Sans', sans-serif; }
+    .floating-heart { color: #e97568; font-size: 1.25rem; }
+    @media (max-width: 850px) {
+        .block-container { padding: 1rem 1.15rem 2rem; }
+        .hero { padding: 3rem 0 1rem; }
+        .auth-card, .st-key-auth_card { margin: 1rem auto 2rem; }
+        .food-card { margin: .5rem 0 0; min-height: 360px; }
+        .food-orbit { width: 265px; height: 265px; top: 60px; }
+        .food-emoji { font-size: 7.7rem; }
+    }
+
+[data-testid="stDeployButton"] { display: none; }
+
+/* Style the Streamlit popover trigger used for My Profile. */
+div[data-testid="stPopover"] button,
+div[data-testid="stPopover"] [data-testid="stPopoverButton"] {
+    border: 0 !important;
+    border-radius: 12px !important;
+    background: linear-gradient(100deg, #f47562, #f6a44f) !important;
+    color: #ffffff !important;
+    font-weight: 700 !important;
+    box-shadow: 0 8px 18px rgba(239, 119, 88, .2) !important;
+}
+div[data-testid="stPopover"] button:hover,
+div[data-testid="stPopover"] [data-testid="stPopoverButton"]:hover {
+    border: 0 !important;
+    color: #ffffff !important;
+    filter: brightness(1.04);
+}
+
+/* Matching blue circular action buttons on the home page. */
+.st-key-network_launch,
+.st-key-profile_launch,
+.st-key-logout_launch { display: flex; justify-content: center; margin: .75rem 0 2rem; }
+.st-key-network_launch button,
+.st-key-profile_launch [data-testid="stPopover"] button,
+.st-key-profile_launch button,
+.st-key-logout_launch button {
+    box-sizing: border-box !important;
+    width: 140px !important;
+    height: 140px !important;
+    max-width: 100% !important;
+    border-radius: 50% !important;
+    border: 0 !important;
+    background: linear-gradient(145deg, #59b8ff, #3567de) !important;
+    color: #ffffff !important;
+    font-size: .95rem !important;
+    font-weight: 800 !important;
+    white-space: normal !important;
+    box-shadow: 0 14px 30px rgba(54, 112, 220, .3) !important;
+    transition: transform .16s ease, box-shadow .16s ease;
+}
+.st-key-network_launch button:hover,
+.st-key-profile_launch button:hover,
+.st-key-logout_launch button:hover {
+    color: #ffffff !important;
+    border: 0 !important;
+    transform: translateY(-3px);
+    box-shadow: 0 18px 34px rgba(54, 112, 220, .38) !important;
+}
+@media (max-width: 600px) {
+    .st-key-network_launch button,
+    .st-key-profile_launch [data-testid="stPopover"] button,
+    .st-key-profile_launch button,
+    .st-key-logout_launch button { width: 96px !important; height: 96px !important; font-size: .78rem !important; padding: .25rem !important; }
+}
+.network-prompt { text-align: center; color: #677184; font-size: .95rem; margin-top: 1.5rem; }
+
+/* Purple treatment for the profile action. */
+.st-key-profile_launch button,
+.st-key-profile_launch [data-testid="stPopover"] button,
+.st-key-profile_launch [data-testid="stPopoverButton"] {
+    background: linear-gradient(145deg, #f0e6ff, #d7c2ff) !important;
+    color: #7447d5 !important;
+    box-shadow: 0 14px 30px rgba(116, 71, 213, .2) !important;
+}
+.st-key-profile_launch button:hover {
+    color: #7447d5 !important;
+    box-shadow: 0 18px 34px rgba(116, 71, 213, .28) !important;
+}
+
+
+
+
+/* Warm orange and yellow treatment for Log out. */
+.st-key-logout_launch button {
+    background: linear-gradient(145deg, #ffd45c, #ff914d) !important;
+    color: #ffffff !important;
+    box-shadow: 0 14px 30px rgba(245, 153, 64, .3) !important;
+}
+.st-key-logout_launch button:hover {
+    color: #ffffff !important;
+    box-shadow: 0 18px 34px rgba(245, 153, 64, .4) !important;
+}
+
+/* Light green circular Discover button. */
+.st-key-discover_launch button {
+    background: linear-gradient(145deg, #e4f7c9, #b7e7a2) !important;
+    color: #355b3a !important;
+    box-shadow: 0 14px 30px rgba(91, 151, 75, .24) !important;
+}
+.st-key-discover_launch button:hover {
+    color: #355b3a !important;
+    box-shadow: 0 18px 34px rgba(91, 151, 75, .32) !important;
+}
+
+/* Match Discover to the other circular home actions. */
+.st-key-discover_launch { display: flex; justify-content: center; margin: .75rem 0 2rem; }
+.st-key-discover_launch button {
+    box-sizing: border-box !important;
+    width: 140px !important;
+    height: 140px !important;
+    max-width: 100% !important;
+    border-radius: 50% !important;
+    border: 0 !important;
+    font-weight: 800 !important;
+    white-space: normal !important;
+}
+@media (max-width: 600px) {
+    .st-key-discover_launch button { width: 96px !important; height: 96px !important; font-size: .78rem !important; padding: .25rem !important; }
+}
+
+/* Peach circular Restaurants button. */
+.st-key-restaurants_launch { display: flex; justify-content: center; margin: .75rem 0 2rem; }
+.st-key-restaurants_launch button {
+    box-sizing: border-box !important;
+    width: 140px !important;
+    height: 140px !important;
+    max-width: 100% !important;
+    border-radius: 50% !important;
+    border: 0 !important;
+    background: linear-gradient(145deg, #ffd2ad, #f49b72) !important;
+    color: #713f31 !important;
+    font-weight: 800 !important;
+    white-space: normal !important;
+    box-shadow: 0 14px 30px rgba(209, 119, 79, .25) !important;
+}
+.st-key-restaurants_launch button:hover {
+    color: #713f31 !important;
+    box-shadow: 0 18px 34px rgba(209, 119, 79, .34) !important;
+}
+@media (max-width: 600px) {
+    .st-key-restaurants_launch button { width: 96px !important; height: 96px !important; font-size: .78rem !important; padding: .25rem !important; }
+}
+
+/* Meal-by-meal restaurant picks and reviews on the homepage. */
+.meal-frame { margin: 2.2rem 0 1rem; padding: 1.5rem 1rem; border: 1px solid rgba(255,255,255,.9); border-radius: 26px; background: linear-gradient(125deg, #fff5e7, #fff0e6 52%, #f3efff); box-shadow: 0 22px 55px rgba(75,54,68,.1); display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.meal-item { padding: .5rem 1.4rem; }
+.meal-item:not(:nth-child(3n)) { border-right: 1px solid rgba(137,112,125,.25); }
+.meal-item:nth-child(-n+6) { border-bottom: 1px solid rgba(137,112,125,.25); }
+.meal-icon { font-size: 1.65rem; margin-bottom: .55rem; }
+.meal-label { color: #a45e4c; font-size: .73rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.meal-item h3 { margin: .4rem 0 .45rem; color: #30303b; font: 750 1.18rem 'Manrope', sans-serif; letter-spacing: -.03em; }
+.meal-rating { color: #e5a43d; font-size: .95rem; letter-spacing: .08em; }
+.meal-rating span { color: #665b61; font-size: .8rem; font-weight: 700; letter-spacing: 0; margin-left: .25rem; }
+.meal-item p { margin: .75rem 0 0; color: #6f6872; font-size: .88rem; line-height: 1.65; font-style: italic; }
+@media (max-width: 760px) {
+    .meal-frame { grid-template-columns: 1fr; padding: .8rem 1.2rem; }
+    .meal-item { padding: 1rem .2rem; }
+    .meal-item:not(:last-child) { border-right: 0; border-bottom: 1px solid rgba(137,112,125,.25); }
+}
+
+
+
+/* Show the full taco-style menu on the welcome card. */
+.food-choices {
+    position: absolute;
+    z-index: 3;
+    left: 6%;
+    right: 6%;
+    bottom: 27%;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .42rem;
+}
+.food-choices span {
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    font-size: 2rem;
+    line-height: 1;
+    filter: drop-shadow(0 6px 6px rgba(98, 72, 40, .12));
+}
+@media (max-width: 850px) {
+    .food-choices { bottom: 28%; gap: .32rem; }
+    .food-choices span { padding: 0; font-size: 1.55rem; }
+}
+
+
+
+/* Keep the Come on in kicker free of any badge-like background. */
+.auth-card .card-kicker {
+    display: block;
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
