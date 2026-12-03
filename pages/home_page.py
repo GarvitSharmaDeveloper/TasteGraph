@@ -1,7 +1,6 @@
 ﻿from pathlib import Path
 
 import streamlit as st
-from neo4j_backend import get_database_name, get_driver, update_profile
 
 st.set_page_config(page_title="TasteGraph | Home", page_icon="🍊", layout="wide", initial_sidebar_state="collapsed")
 css_path = Path(__file__).parent.parent / "style.css"
@@ -106,21 +105,14 @@ with actions[2]:
                 if not updated_name:
                     st.error("Please enter your name.")
                 else:
-                    try:
-                        update_profile(
-                            get_driver(),
-                            get_database_name(),
-                            user.get("username", ""),
-                            updated_name,
-                            updated_bio.strip(),
-                        )
-                    except Exception:
-                        st.error("TasteGraph couldn’t save your profile to Neo4j. Check your connection and try again.")
-                    else:
-                        user["name"] = updated_name
-                        user["bio"] = updated_bio.strip()
-                        st.session_state.current_user = user
-                        st.rerun()
+                    user["name"] = updated_name
+                    user["bio"] = updated_bio.strip()
+                    st.session_state.current_user = user
+                    email = user.get("email", "").lower()
+                    if email in st.session_state.get("accounts", {}):
+                        st.session_state.accounts[email]["name"] = user["name"]
+                        st.session_state.accounts[email]["bio"] = user["bio"]
+                    st.rerun()
 with actions[3]:
     with st.container(key="restaurants_launch"):
         if st.button("🍽️  Restaurants", key="restaurants_button"):
@@ -150,7 +142,6 @@ with actions[5]:
             st.session_state.show_logout_confirmation = True
         if st.session_state.get("show_logout_confirmation", False):
             logout_confirmation()
-
 
 
 
