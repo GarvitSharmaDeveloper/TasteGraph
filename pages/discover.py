@@ -1,13 +1,16 @@
-﻿from pathlib import Path
+"""Discover page: UC-10 all users, UC-11 search, UC-12 popular users,
+UC-9 friend recommendations. Every list has Follow buttons (UC-5)."""
+import math
 
 import streamlit as st
 
-st.set_page_config(page_title="TasteGraph | Discover", page_icon="🌱", layout="wide", initial_sidebar_state="collapsed")
-root = Path(__file__).parent.parent
-css = (root / "style.css").read_text(encoding="utf-8")
-st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
-st.markdown("""
-<style>
+from db.discovery import count_users, list_all_users, popular_users, recommend_friends, search_users
+from db.errors import TasteGraphError
+from ui.common import USER_CARD_CSS, back_home_button, brand, require_login, show_page_message, setup_page, user_grid
+
+PAGE_SIZE = 24
+
+setup_page("Discover", "🌱", extra_css="""
 .discover-title { color: #376e45; font: 800 2.8rem 'Manrope', sans-serif; letter-spacing: -.06em; }
 .discover-copy { color: #66736a; font-size: 1rem; margin-bottom: 1rem; }
 .discover-card { min-height: 180px; padding: 1.1rem; margin: .4rem 0 1rem; border-radius: 20px; border: 1px solid #d7edcf; background: linear-gradient(145deg, #f0fbe9, #dcf1d3); box-shadow: 0 10px 24px rgba(75, 132, 69, .09); }
@@ -15,50 +18,58 @@ st.markdown("""
 .discover-card h3 { margin: 0; color: #2e5137; font: 700 1.03rem 'Manrope', sans-serif; }
 .discover-card p { margin: .35rem 0 0; color: #5e7663; font-size: .87rem; line-height: 1.45; }
 .discover-tag { display: inline-block; margin-top: .65rem; color: #477253; font-size: .75rem; font-weight: 700; }
-</style>
-""", unsafe_allow_html=True)
+""" + USER_CARD_CSS)
+user = require_login()
+viewer = user["username"]
 
-if "current_user" not in st.session_state:
-    st.switch_page("first_screen.py")
-
-st.markdown('<div class="brand"><span class="brand-mark">🍊</span> TasteGraph</div>', unsafe_allow_html=True)
+brand()
 st.markdown('<div class="discover-title">Discover</div>', unsafe_allow_html=True)
 st.markdown('<div class="discover-copy">Find food lovers who share your appetite for something delicious.</div>', unsafe_allow_html=True)
+back_home_button("back_home_top")
+show_page_message()
 
-people = [
-    {"name": "Maya Chen", "bio": "Always searching for the perfect dumpling.", "emoji": "🥟", "popular": 97, "reason": "You both love trying new cuisines."},
-    {"name": "Leo Martinez", "bio": "Weekend baker, weekday taco fan.", "emoji": "🌮", "popular": 84, "reason": "You both saved Mexican food spots."},
-    {"name": "Ava Thompson", "bio": "Here for cozy soups and fresh pasta.", "emoji": "🍝", "popular": 72, "reason": "A nearby food lover with similar tastes."},
-    {"name": "Noah Patel", "bio": "Rating every ramen spot in town.", "emoji": "🍜", "popular": 95, "reason": "You both have ramen on your favorites list."},
-    {"name": "Sofia Nguyen", "bio": "Chasing bright flavors and good coffee.", "emoji": "☕", "popular": 68, "reason": "You both enjoy discovering local cafés."},
-    {"name": "Ethan Brooks", "bio": "Big fan of spicy food and shared plates.", "emoji": "🌶️", "popular": 77, "reason": "You both like bold, spicy flavors."},
-    {"name": "Zoe Kim", "bio": "Dessert first. Always.", "emoji": "🍰", "popular": 91, "reason": "You both have a sweet tooth."},
-    {"name": "Miles Rivera", "bio": "Finding the best brunch one bite at a time.", "emoji": "🥑", "popular": 63, "reason": "You both follow brunch spots."},
-]
+all_tab, search_tab, popular_tab, recommendations_tab = st.tabs(
+    ["All users", "Search users", "Popular users", "Friend recommendations"]
+)
 
-query = st.text_input("Search users", placeholder="Search by name or food interest…", key="discover_search").strip().casefold()
-filtered = [person for person in people if query in person["name"].casefold() or query in person["bio"].casefold()]
-all_tab, popular_tab, recommendations_tab = st.tabs(["All users", "Popular users", "Friend recommendations"])
+with all_tab:  # UC-10
+    total = count_users()
+    pages = max(1, math.ceil(total / PAGE_SIZE))
+    page = st.number_input(f"Page (1-{pages})", min_value=1, max_value=pages, value=1, step=1, key="all_users_page")
+    first = (page - 1) * PAGE_SIZE
+    st.caption(f"Showing users {first + 1:,}-{min(first + PAGE_SIZE, total):,} of {total:,}, sorted by name.")
+    user_grid(list_all_users(viewer, skip=first, limit=PAGE_SIZE), viewer, "all")
 
-def show_people(matches, show_reason=False):
-    if not matches:
-        st.info("No users match that search. Try another name or food interest.")
-        return
-    columns = st.columns(3)
-    for index, person in enumerate(matches):
-        with columns[index % len(columns)]:
-            extra = f'<span class="discover-tag">{person["reason"]}</span>' if show_reason else f'<span class="discover-tag">{person["popular"]} taste points</span>'
-            st.markdown(f'<div class="discover-card"><div class="discover-avatar">{person["emoji"]}</div><h3>{person["name"]}</h3><p>{person["bio"]}</p>{extra}</div>', unsafe_allow_html=True)
+with search_tab:  # UC-11
+    term = st.text_input("Search by name or username (full or partial)", placeholder="e.g. maya or demo_", key="search_term")
+    if term.strip():
+        try:
+            results = search_users(viewer, term)
+        except TasteGraphError as error:
+            st.error(str(error))
+        else:
+            if results["total"] == 0:
+                st.info("No users match that search. Try another name or username.")
+            else:
+                shown = len(results["users"])
+                st.caption(f"{results['total']:,} users match \"{term.strip()}\"" + (f"; showing the first {shown}." if shown < results["total"] else "."))
+                user_grid(results["users"], viewer, "search")
 
-with all_tab:
-    show_people(filtered)
-with popular_tab:
-    popular_people = sorted(filtered, key=lambda person: person["popular"], reverse=True)
-    show_people(popular_people)
-with recommendations_tab:
-    recommended = [person for person in filtered if person["name"] in {"Maya Chen", "Ava Thompson", "Sofia Nguyen", "Ethan Brooks"}]
-    show_people(recommended, show_reason=True)
+with popular_tab:  # UC-12
+    st.caption("The most-followed users, ranked by follower count.")
+    ranked = popular_users(viewer, limit=21)
+    user_grid(ranked, viewer, "popular", notes=lambda u: f"#{ranked.index(u) + 1} most followed")
 
-if st.button("← Back to home"):
-    st.switch_page("pages/home_page.py")
-
+with recommendations_tab:  # UC-9
+    st.caption("People followed by the people you follow (exactly two hops: you → A → B). "
+               "Excludes you and anyone you already follow.")
+    recommendations = recommend_friends(viewer, limit=30)
+    if recommendations["total"] == 0:
+        st.info("No recommendations yet. Follow a few people first, then check back here.")
+    else:
+        shown = len(recommendations["users"])
+        st.caption(f"{recommendations['total']:,} people found" + (f"; showing the {shown} reached through the most paths." if shown < recommendations["total"] else "."))
+        user_grid(
+            recommendations["users"], viewer, "recs",
+            notes=lambda u: f"Followed by {', '.join(u['via_names'])}" + (f" and {u['via_count'] - len(u['via_names'])} more" if u["via_count"] > len(u["via_names"]) else ""),
+        )

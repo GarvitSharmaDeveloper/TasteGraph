@@ -1,13 +1,11 @@
-﻿from pathlib import Path
-
+"""Restaurants page: browse real Yelp businesses, read and write reviews (extra feature)."""
 import streamlit as st
 
-st.set_page_config(page_title="TasteGraph | Restaurants", page_icon="🍽️", layout="wide", initial_sidebar_state="collapsed")
-root = Path(__file__).parent.parent
-css = (root / "style.css").read_text(encoding="utf-8")
-st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
-st.markdown("""
-<style>
+from db.businesses import add_review, find_businesses, latest_reviews, list_categories, list_cities
+from db.errors import TasteGraphError
+from ui.common import back_home_button, brand, esc, require_login, setup_page, show_page_message
+
+RESTAURANT_CSS = """
 .restaurant-title { color: #a95b43; font: 800 2.8rem 'Manrope', sans-serif; letter-spacing: -.06em; }
 .restaurant-copy { color: #756a67; font-size: 1rem; margin-bottom: 1rem; }
 .restaurant-card { min-height: 195px; padding: 1.15rem; margin: .4rem 0 1rem; border-radius: 20px; border: 1px solid #f2d9c9; background: linear-gradient(145deg, #fff5e9, #ffe5d5); box-shadow: 0 10px 24px rgba(176, 102, 68, .09); }
@@ -15,38 +13,62 @@ st.markdown("""
 .restaurant-card h3 { margin: 0; color: #674335; font: 700 1.03rem 'Manrope', sans-serif; }
 .restaurant-meta { margin: .3rem 0 0; color: #aa694f; font-size: .78rem; font-weight: 700; }
 .restaurant-card p { margin: .45rem 0 0; color: #77665e; font-size: .87rem; line-height: 1.45; }
-</style>
-""", unsafe_allow_html=True)
+.restaurant-stars { color: #d9822b; font-weight: 800; }
+"""
 
-if "current_user" not in st.session_state:
-    st.switch_page("first_screen.py")
+setup_page("Restaurants", "🍽️", extra_css=RESTAURANT_CSS)
+user = require_login()
 
-st.markdown('<div class="brand"><span class="brand-mark">🍊</span> TasteGraph</div>', unsafe_allow_html=True)
+brand()
 st.markdown('<div class="restaurant-title">Restaurants</div>', unsafe_allow_html=True)
-st.markdown('<div class="restaurant-copy">A few delicious ideas for wherever your appetite takes you.</div>', unsafe_allow_html=True)
+st.markdown('<div class="restaurant-copy">Real places from the Yelp dataset, best rated first. Open one to read reviews or add your own.</div>', unsafe_allow_html=True)
+back_home_button("back_home_top")
+show_page_message()
 
-restaurants = [
-    {"name": "Lemon & Thyme", "cuisine": "Mediterranean", "price": "$$", "emoji": "🍊", "description": "Bright plates, fresh herbs, and shareable mezze."},
-    {"name": "Little Ember", "cuisine": "Korean", "price": "$$", "emoji": "🔥", "description": "Comforting bowls, sizzling barbecue, and banchan."},
-    {"name": "Taco Lantern", "cuisine": "Mexican", "price": "$", "emoji": "🌮", "description": "Colorful tacos with slow-cooked fillings and house salsa."},
-    {"name": "Nori & Noodle", "cuisine": "Japanese", "price": "$$", "emoji": "🍜", "description": "A cozy stop for ramen, rice bowls, and hand rolls."},
-    {"name": "Cedar Oven", "cuisine": "Lebanese", "price": "$$", "emoji": "🫓", "description": "Warm pita, smoky dips, and generous family-style plates."},
-    {"name": "Curry Garden", "cuisine": "Indian", "price": "$$", "emoji": "🍛", "description": "Aromatic curries, fragrant rice, and plenty of spice."},
-    {"name": "Sunday Table", "cuisine": "Brunch", "price": "$$", "emoji": "🥞", "description": "Pancakes, seasonal fruit, and leisurely weekend favorites."},
-    {"name": "Moss & Maple", "cuisine": "Vegetarian", "price": "$$", "emoji": "🥬", "description": "Colorful plant-forward bowls and satisfying comfort food."},
-]
+cities = list_cities(limit=12)
+city_labels = ["All cities"] + [city["label"] for city in cities]
+city_ids = {city["label"]: city["city_id"] for city in cities}
 
-cuisines = ["All cuisines"] + sorted({restaurant["cuisine"] for restaurant in restaurants})
-selected_cuisine = st.selectbox("Filter by cuisine", cuisines)
-visible_restaurants = restaurants if selected_cuisine == "All cuisines" else [restaurant for restaurant in restaurants if restaurant["cuisine"] == selected_cuisine]
+filters = st.columns([1, 1, 1.2])
+city_label = filters[0].selectbox("City", city_labels, index=1 if len(city_labels) > 1 else 0)
+city_id = city_ids.get(city_label)
+category = filters[1].selectbox("Cuisine or category", ["All categories"] + list_categories(city_id))
+name = filters[2].text_input("Restaurant name contains", placeholder="e.g. pizza")
+
+results = find_businesses(
+    city_id=city_id,
+    category=None if category == "All categories" else category,
+    name=name,
+    limit=24,
+)
+if not results:
+    st.info("No restaurants match these filters.")
+
 columns = st.columns(3)
-for index, restaurant in enumerate(visible_restaurants):
-    with columns[index % len(columns)]:
+for index, business in enumerate(results):
+    with columns[index % 3]:
+        tags = " · ".join(business["categories"])
         st.markdown(
-            f'<div class="restaurant-card"><div class="restaurant-emoji">{restaurant["emoji"]}</div><h3>{restaurant["name"]}</h3><div class="restaurant-meta">{restaurant["cuisine"]} · {restaurant["price"]}</div><p>{restaurant["description"]}</p></div>',
+            f'<div class="restaurant-card"><div class="restaurant-emoji">🍽️</div>'
+            f'<h3>{esc(business["name"])}</h3>'
+            f'<div class="restaurant-meta">{esc(business["city"])}, {esc(business["state"])} · '
+            f'<span class="restaurant-stars">★ {business["stars"]}</span> · {business["review_count"]:,} Yelp reviews</div>'
+            f'<p>{esc(tags)}</p></div>',
             unsafe_allow_html=True,
         )
-
-if st.button("← Back to home"):
-    st.switch_page("pages/home_page.py")
-
+        with st.expander("Reviews"):
+            for review in latest_reviews(business["business_id"]):
+                st.markdown(f"**{'★' * int(review['stars'])}** by {esc(review['author'])} · {review['date']}")
+                st.caption(review["text"])
+            with st.form(f"review_form_{business['business_id']}"):
+                stars = st.slider("Your rating", 1, 5, 5)
+                text = st.text_area("Your review", max_chars=2000, placeholder="What did you eat? Would you go back?")
+                post = st.form_submit_button("Post review", type="primary")
+            if post:
+                try:
+                    add_review(user["username"], business["business_id"], stars, text)
+                except TasteGraphError as error:
+                    st.error(str(error))
+                else:
+                    st.session_state.page_message = f"Thanks! Your review of {business['name']} was posted."
+                    st.rerun()
