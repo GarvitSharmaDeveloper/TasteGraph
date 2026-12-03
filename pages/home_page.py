@@ -1,16 +1,16 @@
-﻿from pathlib import Path
-
+"""Home page: navigation, UC-3 View Profile and UC-4 Edit Profile."""
 import streamlit as st
 
-st.set_page_config(page_title="TasteGraph | Home", page_icon="🍊", layout="wide", initial_sidebar_state="collapsed")
-css_path = Path(__file__).parent.parent / "style.css"
-st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
-if "current_user" not in st.session_state:
-    st.switch_page("first_screen.py")
-user = st.session_state.current_user
+from db.businesses import reviews_by_user
+from db.errors import TasteGraphError
+from db.users import get_profile, update_profile
+from ui.common import brand, esc, require_login, setup_page
+
+setup_page("Home", "🍊")
+user = require_login()
 name = user.get("name", "Food lover").strip() or "Food lover"
-first_name = name.split()[0]
-st.markdown('<div class="brand"><span class="brand-mark">🍊</span> TasteGraph</div>', unsafe_allow_html=True)
+first_name = esc(name.split()[0])
+brand()
 welcome_kind = st.session_state.get("welcome_kind", "returning")
 if welcome_kind == "new":
     st.markdown(f'<section class="hero home-hero"><div class="eyebrow">✦ &nbsp; YOUR TASTE JOURNEY STARTS HERE</div><h1>Hello, {first_name}!<br><span>Welcome to TasteGraph</span></h1><p class="hero-copy">We’re so glad you’re here. Your next favorite flavor is waiting to be found—let’s make every bite a little more you.</p></section>', unsafe_allow_html=True)
@@ -84,7 +84,46 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 st.markdown('<div class="network-prompt">Meet the people behind your next favorite bite.</div>', unsafe_allow_html=True)
-actions = st.columns([0.5, 1, 1, 1, 1, 1, 0.5])
+
+
+def show_profile_panel(user):
+    """UC-3: show name, username, email and bio (never the password). UC-4: edit them."""
+    try:
+        profile = get_profile(user["username"])
+    except TasteGraphError as error:
+        st.error(str(error))
+        return
+    st.markdown(f"### {esc(profile['name'])}")
+    st.markdown(f"**Username:** @{esc(profile['username'])}")
+    st.markdown(f"**Email:** {esc(profile['email'] or 'Not set')}")
+    st.markdown(f"**Bio:** {esc(profile['bio'] or 'Add a little something about yourself.')}")
+    st.caption(f"{profile['followers']:,} followers · {profile['following']:,} following · "
+               f"{profile['reviews']:,} reviews · member since {profile['member_since'] or '-'}")
+    if st.session_state.pop("profile_saved", False):
+        st.success("Profile updated.")
+    with st.form("profile_form"):
+        st.text_input("Username (can't be changed)", value=profile["username"], disabled=True)
+        updated_name = st.text_input("Name", value=profile["name"] or "")
+        updated_email = st.text_input("Email", value=profile["email"] or "")
+        updated_bio = st.text_area("Bio", value=profile["bio"] or "", max_chars=240, placeholder="What do you love to eat?")
+        save_profile = st.form_submit_button("Save changes", type="primary", use_container_width=True)
+    if save_profile:
+        try:
+            saved = update_profile(profile["username"], updated_name, updated_email, updated_bio)
+        except TasteGraphError as error:
+            st.error(str(error))
+        else:
+            st.session_state.current_user = saved
+            st.session_state.profile_saved = True
+            st.rerun()
+    my_reviews = reviews_by_user(profile["username"], limit=3)
+    if my_reviews:
+        st.markdown("**Your latest reviews**")
+        for review in my_reviews:
+            st.caption(f"{'★' * int(review['stars'])} {review['business']} · {review['date']}")
+
+
+actions = st.columns([0.3, 1, 1, 1, 1, 1, 1, 0.3])
 with actions[1]:
     with st.container(key="network_launch"):
         if st.button("👥  Your Network", key="your_network_button"):
@@ -92,27 +131,7 @@ with actions[1]:
 with actions[2]:
     with st.container(key="profile_launch"):
         with st.popover("👤  My Profile"):
-            st.markdown(f"### {user.get('name', '')}")
-            st.caption(user.get("email", ""))
-            st.write(user.get("bio", "") or "Add a little something about yourself.")
-            with st.form("profile_form"):
-                updated_name = st.text_input("Name", value=user.get("name", ""))
-                st.text_input("Email", value=user.get("email", ""), disabled=True)
-                updated_bio = st.text_area("Bio", value=user.get("bio", ""), max_chars=240, placeholder="What do you love to eat?")
-                save_profile = st.form_submit_button("Save changes", type="primary", use_container_width=True)
-            if save_profile:
-                updated_name = updated_name.strip()
-                if not updated_name:
-                    st.error("Please enter your name.")
-                else:
-                    user["name"] = updated_name
-                    user["bio"] = updated_bio.strip()
-                    st.session_state.current_user = user
-                    email = user.get("email", "").lower()
-                    if email in st.session_state.get("accounts", {}):
-                        st.session_state.accounts[email]["name"] = user["name"]
-                        st.session_state.accounts[email]["bio"] = user["bio"]
-                    st.rerun()
+            show_profile_panel(user)
 with actions[3]:
     with st.container(key="restaurants_launch"):
         if st.button("🍽️  Restaurants", key="restaurants_button"):
@@ -121,6 +140,8 @@ with actions[4]:
     with st.container(key="discover_launch"):
         if st.button("🔎  Discover", key="discover_button"):
             st.switch_page("pages/discover.py")
+
+
 @st.dialog("Are you sure you want to log out?")
 def logout_confirmation():
     st.write("You can sign back in anytime.")
@@ -137,19 +158,13 @@ def logout_confirmation():
             st.switch_page("first_screen.py")
 
 with actions[5]:
+    with st.container(key="separation_launch"):
+        if st.button("🧭  Degrees of Separation", key="separation_button"):
+            st.switch_page("pages/separation.py")
+
+with actions[6]:
     with st.container(key="logout_launch"):
         if st.button("🚪  ➜  Log out", key="logout_button"):
             st.session_state.show_logout_confirmation = True
         if st.session_state.get("show_logout_confirmation", False):
             logout_confirmation()
-
-
-
-
-
-
-
-
-
-
-

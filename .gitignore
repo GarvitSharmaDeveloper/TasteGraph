@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Local settings (copy .env.example to .env)
+.env
+
+# OS / editor junk
+.DS_Store
+.idea/
+.vscode/
+
+# Build output of scripts/package_submission.py
+dist/
+
+# The cleaned data in data/ is committed on purpose so teammates can load it.

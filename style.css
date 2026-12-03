@@ -291,3 +291,26 @@ div[data-testid="stPopover"] [data-testid="stPopoverButton"]:hover {
     box-shadow: none !important;
 }
 
+
+/* Teal circular Degrees of Separation button (UC-13). */
+.st-key-separation_launch { display: flex; justify-content: center; margin: .75rem 0 2rem; }
+.st-key-separation_launch button {
+    box-sizing: border-box !important;
+    width: 140px !important;
+    height: 140px !important;
+    max-width: 100% !important;
+    border-radius: 50% !important;
+    border: 0 !important;
+    background: linear-gradient(145deg, #c9f3ec, #7fd3c4) !important;
+    color: #1f5c54 !important;
+    font-weight: 800 !important;
+    white-space: normal !important;
+    box-shadow: 0 14px 30px rgba(52, 150, 133, .25) !important;
+}
+.st-key-separation_launch button:hover {
+    color: #1f5c54 !important;
+    box-shadow: 0 18px 34px rgba(52, 150, 133, .34) !important;
+}
+@media (max-width: 600px) {
+    .st-key-separation_launch button { width: 96px !important; height: 96px !important; font-size: .78rem !important; padding: .25rem !important; }
+}
