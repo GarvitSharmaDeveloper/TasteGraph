@@ -175,8 +175,11 @@ class Loader:
 
     def reset(self) -> None:
         print("Deleting existing data...")
+        # Relationships first, then nodes, in small batches: one big DETACH DELETE
+        # of ~800k relationships exceeds Neo4j's transaction memory limit.
         with self.driver.session(database=NEO4J_DATABASE) as session:
-            session.run("MATCH (n) CALL (n) { DETACH DELETE n } IN TRANSACTIONS OF 10000 ROWS").consume()
+            session.run("MATCH ()-[r]->() CALL (r) { DELETE r } IN TRANSACTIONS OF 20000 ROWS").consume()
+            session.run("MATCH (n) CALL (n) { DELETE n } IN TRANSACTIONS OF 20000 ROWS").consume()
 
     def ensure_empty(self) -> None:
         if self.run("MATCH (n) RETURN count(n) > 0 AS has_data")[0]["has_data"]:

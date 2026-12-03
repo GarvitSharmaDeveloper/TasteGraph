@@ -5,8 +5,18 @@ from db.businesses import add_review, find_businesses, latest_reviews, list_cate
 from db.errors import TasteGraphError
 from ui.common import back_home_button, brand, esc, require_login, setup_page, show_page_message
 
-setup_page("Restaurants", "🍽️", extra_css="""{css}.restaurant-stars { color: #d9822b; font-weight: 800; }
-""")
+RESTAURANT_CSS = """
+.restaurant-title { color: #a95b43; font: 800 2.8rem 'Manrope', sans-serif; letter-spacing: -.06em; }
+.restaurant-copy { color: #756a67; font-size: 1rem; margin-bottom: 1rem; }
+.restaurant-card { min-height: 195px; padding: 1.15rem; margin: .4rem 0 1rem; border-radius: 20px; border: 1px solid #f2d9c9; background: linear-gradient(145deg, #fff5e9, #ffe5d5); box-shadow: 0 10px 24px rgba(176, 102, 68, .09); }
+.restaurant-emoji { display: grid; place-items: center; width: 48px; height: 48px; margin-bottom: .7rem; border-radius: 50%; background: #fffaf3; font-size: 1.35rem; }
+.restaurant-card h3 { margin: 0; color: #674335; font: 700 1.03rem 'Manrope', sans-serif; }
+.restaurant-meta { margin: .3rem 0 0; color: #aa694f; font-size: .78rem; font-weight: 700; }
+.restaurant-card p { margin: .45rem 0 0; color: #77665e; font-size: .87rem; line-height: 1.45; }
+.restaurant-stars { color: #d9822b; font-weight: 800; }
+"""
+
+setup_page("Restaurants", "🍽️", extra_css=RESTAURANT_CSS)
 user = require_login()
 
 brand()

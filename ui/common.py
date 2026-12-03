@@ -67,10 +67,14 @@ def show_page_message() -> None:
     The card that was clicked may be gone after the reload (for example, an
     unfollowed user leaves the Following list), so the message can't live there.
     """
+    # Always create the slot, even when empty: if the page layout shifted between
+    # reruns, Streamlit would rebuild the tabs below and jump back to the first tab.
+    slot = st.container()
     message = st.session_state.pop("page_message", None)
     if message:
-        st.success(message)
-        st.toast(message, icon="✅")
+        with slot:
+            st.success(message)
+            st.toast(message, icon="✅")
 
 
 def user_card(

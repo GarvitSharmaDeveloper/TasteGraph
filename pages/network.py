@@ -8,7 +8,16 @@ from ui.common import USER_CARD_CSS, back_home_button, brand, require_login, sho
 
 MAX_CARDS = 60  # some Yelp users follow 3,000 people; show the first ones only
 
-setup_page("Your Network", "🔵", extra_css="""{css}""" + USER_CARD_CSS)
+NETWORK_CSS = """
+.network-page-title { color: #2354a8; font: 800 2.7rem 'Manrope', sans-serif; letter-spacing: -.06em; }
+.network-page-copy { color: #666879; font-size: 1.05rem; margin-bottom: 1.5rem; }
+.network-person { background: linear-gradient(145deg, #eaf4ff, #d7e9ff); border: 1px solid #c6ddfa; border-radius: 20px; padding: 1.25rem; margin: .4rem 0 1rem; box-shadow: 0 10px 25px rgba(46, 105, 180, .09); }
+.network-avatar { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; background: linear-gradient(135deg, #68b5ff, #426de0); color: white; font-size: 1.35rem; margin-bottom: .85rem; }
+.network-person h3 { margin: 0; color: #233957; font: 700 1.05rem 'Manrope', sans-serif; }
+.network-person p { margin: .35rem 0 0; color: #58708f; font-size: .88rem; }
+"""
+
+setup_page("Your Network", "🔵", extra_css=NETWORK_CSS + USER_CARD_CSS)
 user = require_login()
 viewer = user["username"]
 
