@@ -48,6 +48,7 @@ her, Noah is a two-hop recommendation, and she is 3 degrees away from `michelle_
 | UC-6 Unfollow, UC-7 Following / Followers, UC-8 Mutual connections | Home → Your Network (`pages/network.py`) | `db/social.py` |
 | UC-9 Recommendations, UC-10 All users, UC-11 Search, UC-12 Popular users | Home → Discover (`pages/discover.py`) | `db/discovery.py` |
 | UC-13 Degrees of separation | Home → Degrees of Separation (`pages/separation.py`) | `db/social.py` |
+| Top-rated picks on the home page (extra) | Home (`pages/home_page.py`) | `db/businesses.py` |
 | Restaurants and reviews (extra) | Home → Restaurants (`pages/restaurants.py`) | `db/businesses.py` |
 
 ## Graph model

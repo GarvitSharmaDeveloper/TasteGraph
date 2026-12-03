@@ -1,7 +1,9 @@
-"""Home page: navigation, UC-3 View Profile and UC-4 Edit Profile."""
+"""Home page: top-rated restaurants, navigation, UC-3 View Profile and UC-4 Edit Profile."""
+import re
+
 import streamlit as st
 
-from db.businesses import reviews_by_user
+from db.businesses import featured_businesses, reviews_by_user
 from db.errors import TasteGraphError
 from db.users import get_profile, update_profile
 from ui.common import brand, esc, require_login, setup_page
@@ -16,73 +18,67 @@ if welcome_kind == "new":
     st.markdown(f'<section class="hero home-hero"><div class="eyebrow">✦ &nbsp; YOUR TASTE JOURNEY STARTS HERE</div><h1>Hello, {first_name}!<br><span>Welcome to TasteGraph</span></h1><p class="hero-copy">We’re so glad you’re here. Your next favorite flavor is waiting to be found—let’s make every bite a little more you.</p></section>', unsafe_allow_html=True)
 else:
     st.markdown(f'<section class="hero home-hero"><div class="eyebrow">✦ &nbsp; YOUR TASTE JOURNEY CONTINUES</div><h1>Welcome Back,<br><span>{first_name}!</span></h1><p class="hero-copy">So many delicious restaurants to discover. Find a place that sparks your appetite and makes today taste a little brighter.</p></section>', unsafe_allow_html=True)
-st.markdown("""
-<div class="meal-frame">
-  <div class="meal-item">
-    <div class="meal-icon">🍳</div>
-    <div class="meal-label">Breakfast</div>
-    <h3>Sunrise &amp; Skillet</h3>
-    <div class="meal-rating">★★★★★ <span>4.8</span></div>
-    <p>“The lemon ricotta pancakes were so light, and the coffee kept coming. A lovely start to the day.”</p>
-  </div>
-  <div class="meal-item">
-    <div class="meal-icon">🥪</div>
-    <div class="meal-label">Lunch</div>
-    <h3>Little Garden Café</h3>
-    <div class="meal-rating">★★★★★ <span>4.7</span></div>
-    <p>“Fresh, colorful bowls and a relaxed patio. The kind of place you want to linger over lunch.”</p>
-  </div>
-  <div class="meal-item">
-    <div class="meal-icon">🍝</div>
-    <div class="meal-label">Dinner</div>
-    <h3>Ember &amp; Olive</h3>
-    <div class="meal-rating">★★★★★ <span>4.9</span></div>
-    <p>“Handmade pasta and beautifully charred vegetables made this an easy favorite for dinner.”</p>
-  </div>
-  <div class="meal-item">
-    <div class="meal-icon">🥞</div>
-    <div class="meal-label">Breakfast</div>
-    <h3>Sunny Side Café</h3>
-    <div class="meal-rating">★★★★★ <span>4.6</span></div>
-    <p>“The breakfast sandwich was hearty, the eggs perfectly soft, and the staff made us feel right at home.”</p>
-  </div>
-  <div class="meal-item">
-    <div class="meal-icon">🥗</div>
-    <div class="meal-label">Lunch</div>
-    <h3>Market Bowl</h3>
-    <div class="meal-rating">★★★★★ <span>4.8</span></div>
-    <p>“Seasonal ingredients, generous portions, and a bright lemon dressing that tied everything together.”</p>
-  </div>
-  <div class="meal-item">
-    <div class="meal-icon">🍲</div>
-    <div class="meal-label">Dinner</div>
-    <h3>Saffron &amp; Smoke</h3>
-    <div class="meal-rating">★★★★★ <span>4.7</span></div>
-    <p>“The fragrant rice and slow-roasted vegetables were wonderful. A warm, relaxed spot for dinner.”</p>
-  </div>
-  <div class="meal-item">
-    <div class="meal-icon">🥐</div>
-    <div class="meal-label">Breakfast</div>
-    <h3>Morning Fig</h3>
-    <div class="meal-rating">★★★★★ <span>4.9</span></div>
-    <p>“Flaky pastries, seasonal fruit, and a lovely cappuccino. We already want to come back.”</p>
-  </div>
-  <div class="meal-item">
-    <div class="meal-icon">🥙</div>
-    <div class="meal-label">Lunch</div>
-    <h3>Panini Grove</h3>
-    <div class="meal-rating">★★★★★ <span>4.5</span></div>
-    <p>“A crisp, melty panini and fresh side salad made for an easy and satisfying lunch.”</p>
-  </div>
-  <div class="meal-item">
-    <div class="meal-icon">🍛</div>
-    <div class="meal-label">Dinner</div>
-    <h3>Copper Pot</h3>
-    <div class="meal-rating">★★★★★ <span>4.8</span></div>
-    <p>“Deep, comforting flavors and friendly service. The kind of dinner that feels like a treat.”</p>
-  </div>
-</div>
-""", unsafe_allow_html=True)
+FEATURED_CATEGORIES = {"Breakfast & Brunch": "🍳", "Sandwiches": "🥪", "Pizza": "🍕"}
+QUOTE_LENGTH = 150
+DEPENDENT_START = re.compile(r"(because|and|but|so|also|plus|then|which)\b", re.IGNORECASE)
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def load_featured():
+    """Top-rated places from the database; cached because they rarely change."""
+    return featured_businesses(list(FEATURED_CATEGORIES))
+
+
+def pick_quote(quotes):
+    """One readable sentence from a 5-star review, with its author.
+
+    Skips sentences that are mostly numbers or symbols (dates, "---" dividers),
+    list items ("Food - 5 stars") and ones that only make sense after the
+    previous sentence ("Because..."). If none fit, shortens the first review.
+    """
+    for quote in quotes:
+        text = " ".join(quote["text"].split())
+        for sentence in re.split(r"(?<=[.!?])\s+", text):
+            sentence = re.sub(r"^[^A-Za-z]+", "", sentence)  # drop leading "---", "*", numbers
+            if not sentence:
+                continue
+            letters = sum(ch.isalpha() or ch.isspace() for ch in sentence)
+            if (40 <= len(sentence) <= QUOTE_LENGTH and letters / len(sentence) > 0.9
+                    and " - " not in sentence and not DEPENDENT_START.match(sentence)):
+                return sentence, quote["author"]
+    if not quotes:
+        return None, None
+    text = " ".join(quotes[0]["text"].split())
+    return text[:QUOTE_LENGTH].rsplit(" ", 1)[0] + "…", quotes[0]["author"]
+
+
+def stars_text(stars):
+    full = int(stars)  # never round up: 4.5 shows four full stars
+    return "★" * full + "☆" * (5 - full)
+
+
+def featured_card(category, icon, business):
+    quote, author = pick_quote(business["quotes"])
+    quote_html = f"<p>“{esc(quote)}”</p><div class='meal-author'>— {esc(author)}, 5-star review</div>" if quote else ""
+    return (
+        f'<div class="meal-item"><div class="meal-icon">{icon}</div>'
+        f'<div class="meal-label">{esc(category)}</div>'
+        f'<h3>{esc(" ".join(business["name"].split()))}</h3>'
+        f'<div class="meal-place">{esc(business["city"])}, {esc(business["state"])}</div>'
+        f'<div class="meal-rating">{stars_text(business["stars"])} <span>{business["stars"]:.1f} · '
+        f'{business["review_count"]:,} Yelp reviews</span></div>{quote_html}</div>'
+    )
+
+
+featured = load_featured()
+rows = max((len(picks) for picks in featured.values()), default=0)
+cards = [  # row by row, so each column of the grid is one category
+    featured_card(category, FEATURED_CATEGORIES[category], featured[category][row])
+    for row in range(rows) for category in FEATURED_CATEGORIES if row < len(featured[category])
+]
+if cards:
+    st.markdown('<div class="meal-source">Top-rated on Yelp, with 5-star reviews from TasteGraph members</div>'
+                f'<div class="meal-frame">{"".join(cards)}</div>', unsafe_allow_html=True)
 st.markdown('<div class="network-prompt">Meet the people behind your next favorite bite.</div>', unsafe_allow_html=True)
 
 

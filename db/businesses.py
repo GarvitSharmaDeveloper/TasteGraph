@@ -6,6 +6,7 @@ Graph: (:User)-[:WROTE]->(:Review)-[:REVIEWS]->(:Business)
 """
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Optional
 
 from db.connection import run_read, run_write
@@ -72,6 +73,61 @@ def find_businesses(
         name=(name or "").strip().lower() or None, limit=limit,
     )
     return [row["business"] for row in rows]
+
+
+def featured_businesses(
+    categories: List[str], per_category: int = 3, min_reviews: int = 50
+) -> Dict[str, List[Dict[str, Any]]]:
+    """Home-page picks: the best-rated businesses in each category, each with up to
+    five 5-star reviews written by users in our graph (`quotes`: text and author,
+    most useful first).
+
+    Only businesses with at least `min_reviews` Yelp reviews qualify, so a place
+    with a single 5-star rating can't top the list. For variety, each category
+    shows at most one business per city, and a business listed in several
+    categories appears only under the first. Returns {category: [business, ...]}.
+    """
+    rows = run_read(
+        f"""
+        UNWIND $categories AS category_name
+        CALL (category_name) {{
+            MATCH (:Category {{name: category_name}})<-[:IN_CATEGORY]-(b:Business)-[:LOCATED_IN]->(city:City)
+            WHERE b.review_count >= $min_reviews
+              AND EXISTS {{ (b)<-[:REVIEWS]-(r:Review) WHERE r.stars = 5 AND size(r.text) >= 80 }}
+            WITH b, city ORDER BY b.stars DESC, b.review_count DESC LIMIT $candidates
+            CALL (b) {{
+                MATCH (author:User)-[:WROTE]->(r:Review)-[:REVIEWS]->(b)
+                WHERE r.stars = 5 AND size(r.text) >= 80
+                WITH r, author ORDER BY r.useful DESC, r.date DESC LIMIT 5
+                RETURN collect({{text: r.text, author: author.name}}) AS quotes
+            }}
+            RETURN b, city, quotes
+        }}
+        RETURN category_name AS category, {{{BUSINESS_ROW}, quotes: quotes}} AS business
+        """,
+        categories=categories, min_reviews=min_reviews, candidates=per_category * 6,
+    )
+    by_category: Dict[str, List[Dict[str, Any]]] = {name: [] for name in categories}
+    for row in rows:
+        by_category[row["category"]].append(row["business"])
+
+    picks: Dict[str, List[Dict[str, Any]]] = {}
+    used_ids = set()
+    for name in categories:
+        ranked = sorted(by_category[name], key=lambda b: (-b["stars"], -b["review_count"], b["name"]))
+        chosen, cities = [], set()
+        for business in ranked:
+            # "St Pete Beach" and "St. Pete Beach" count as one city here
+            city = (re.sub(r"[^a-z]", "", business["city"].lower()), business["state"])
+            if business["business_id"] in used_ids or city in cities:
+                continue
+            chosen.append(business)
+            cities.add(city)
+            used_ids.add(business["business_id"])
+            if len(chosen) == per_category:
+                break
+        picks[name] = chosen
+    return picks
 
 
 def latest_reviews(business_id: str, limit: int = 3) -> List[Dict[str, Any]]:
