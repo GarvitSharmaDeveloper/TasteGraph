@@ -28,6 +28,20 @@ streamlit run first_screen.py
 To use a different Neo4j (for example Neo4j Desktop or Aura), copy `.env.example` to `.env`
 and change the connection settings.
 
+## Reproducing the dataset
+Download the Yelp Open Dataset from https://business.yelp.com/data/resources/open-dataset/.
+Place the yelp .json file in the same folder as clean_data.py file. 
+
+In terminals, go to that folder, run:
+
+    python3 data_cleaning.py ./yelp_dataset.tar ./rebuilt_dataset
+
+The output directory with name "rebuilt_dataset" must not already exist. The script creates
+cleaned_users.jsonl, cleaned_businesses.jsonl, cleaned_reviews.jsonl,
+cleaned_follows.jsonl, and dataset_manifest.json. It requires only Python's
+standard library.
+
+
 ### Logging in
 
 Sign up with your own account, or log in as one of the demo accounts:
