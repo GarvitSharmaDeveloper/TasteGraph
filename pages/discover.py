@@ -4,7 +4,10 @@ import math
 
 import streamlit as st
 
-from db.discovery import count_users, list_all_users, popular_users, recommend_friends, search_users
+from db.discovery import (
+    count_users, list_all_users, onboarding_suggestions, popular_users,
+    recommendation_reason, recommend_friends, search_users,
+)
 from db.errors import TasteGraphError
 from ui.common import USER_CARD_CSS, back_home_button, brand, require_login, show_page_message, setup_page, user_grid
 
@@ -63,13 +66,20 @@ with popular_tab:  # UC-12
 with recommendations_tab:  # UC-9
     st.caption("People followed by the people you follow (exactly two hops: you → A → B). "
                "Excludes you and anyone you already follow.")
-    recommendations = recommend_friends(viewer, limit=30)
+    recommendations = recommend_friends(viewer)
     if recommendations["total"] == 0:
-        st.info("No recommendations yet. Follow a few people first, then check back here.")
+        st.info("No eligible two-hop connections yet. Follow a few people, then check back here.")
     else:
         shown = len(recommendations["users"])
-        st.caption(f"{recommendations['total']:,} people found" + (f"; showing the {shown} reached through the most paths." if shown < recommendations["total"] else "."))
+        st.caption(f"{recommendations['total']:,} people found" + (f"; showing the top {shown} by hybrid score." if shown < recommendations["total"] else "."))
         user_grid(
             recommendations["users"], viewer, "recs",
-            notes=lambda u: f"Followed by {', '.join(u['via_names'])}" + (f" and {u['via_count'] - len(u['via_names'])} more" if u["via_count"] > len(u["via_names"]) else ""),
+            notes=recommendation_reason,
         )
+
+    starters = onboarding_suggestions(viewer)
+    if starters:
+        st.subheader("People who like your favorite categories")
+        st.caption("Based on the categories you picked at signup. PageRank breaks ties.")
+        user_grid(starters, viewer, "starter", notes=lambda u:
+                  f"Rated {u['matches']} matching places 4+ stars · {', '.join(u['categories'])}")

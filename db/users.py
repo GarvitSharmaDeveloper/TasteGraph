@@ -79,7 +79,8 @@ def hash_password(password: str) -> str:
 # ---------- UC-1: User Registration ----------
 
 def register_user(
-    name: str, username: str, email: str, password: str, bio: Optional[str] = None
+    name: str, username: str, email: str, password: str, bio: Optional[str] = None,
+    favorite_categories: Optional[list[str]] = None,
 ) -> Dict[str, Any]:
     """Create a new user. Raises ConflictError if the username is already taken."""
     name = _clean_name(name)
@@ -92,6 +93,9 @@ def register_user(
         )
     email = _clean_email(email)
     bio = _clean_bio(bio)
+    categories = list(dict.fromkeys(favorite_categories or []))
+    if categories and len(categories) != 3:
+        raise ValidationError("Pick three favorite categories, or leave the selection empty.")
     password_hash = hash_password(_check_password(password))
 
     if user_exists(username):
@@ -101,11 +105,11 @@ def register_user(
             f"""
             CREATE (u:User {{
                 user_id: randomUUID(), username: $username, name: $name, email: $email,
-                bio: $bio, password_hash: $password_hash, source: 'app', created_at: datetime()
+                bio: $bio, favorite_categories: $categories, password_hash: $password_hash, source: 'app', created_at: datetime()
             }})
             RETURN {{{PROFILE_FIELDS}}} AS user
             """,
-            username=username, name=name, email=email, bio=bio, password_hash=password_hash,
+            username=username, name=name, email=email, bio=bio, categories=categories, password_hash=password_hash,
         )
     except ConstraintError:
         # Two sign-ups raced for the same username; the uniqueness constraint stopped the second.

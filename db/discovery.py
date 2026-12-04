@@ -18,32 +18,105 @@ MAX_SEARCH_TERM_LENGTH = 50
 
 # ---------- UC-9: Friend Recommendations ----------
 
-def recommend_friends(viewer: str, limit: int = 30) -> Dict[str, Any]:
-    """Users reached by an exactly two-hop follow path: viewer -> A -> B.
+# Weights for distinct intermediaries, directed Adamic–Adar and shared businesses.
+HYBRID_WEIGHTS = (0.25, 4.0, 1.0)
+CITY_BONUS = 0.25
 
-    B is excluded if it is the viewer or already followed by the viewer.
-    Aggregating on B means a user reached through several paths appears once;
-    `via` counts those paths so the best-connected suggestions come first.
-    Returns {"total": int, "users": [...]}.
-    """
+# Keep viewer and candidate review summaries live, including reviews posted in the app.
+# City ties use the normalized city_id so the result is stable.
+HYBRID_QUERY = f"""
+    MATCH (me:User {{username: $viewer}})
+    CALL (me) {{
+        MATCH (me)-[:WROTE]->(:Review)-[:REVIEWS]->(b:Business)-[:LOCATED_IN]->(c:City)
+        WITH c, count(*) AS visits, collect(DISTINCT b) AS places
+        ORDER BY visits DESC, c.city_id
+        RETURN head(collect(c)) AS home, collect(places) AS place_groups
+    }}
+    WITH me, home, reduce(all_places = [], places IN place_groups | all_places + places) AS mine
+    CALL (me) {{
+        MATCH (me)-[:FOLLOWS]->(middle:User)
+        WITH DISTINCT middle, COUNT {{ (middle)-[:FOLLOWS]->() }} AS degree
+        MATCH (middle)-[:FOLLOWS]->(u:User)
+        WHERE u <> me
+        WITH DISTINCT me, u, middle, degree
+        WITH me, u, count(*) AS via_count, collect(middle.name)[..3] AS via_names,
+             sum(1.0 / log(CASE WHEN degree < 2 THEN 2 ELSE degree END)) AS aa
+        WHERE NOT (me)-[:FOLLOWS]->(u)
+        WITH u, via_count, via_names, aa, $mutual * via_count + $aa * aa AS base
+        ORDER BY base DESC, u.username
+        RETURN collect({{node: u, via: via_count, names: via_names, aa: aa, base: base}}) AS pool
+    }}
+    // Even a candidate sharing every reviewed place can gain at most this bonus.
+    // Score every candidate who could tie or beat the kth social score.
+    WITH pool, home, mine, coalesce(pool[$limit - 1].base, 0) - size(mine) * $places
+                            - $city_bonus - 0.00000001 AS cutoff
+    CALL (pool, home, mine, cutoff) {{
+        UNWIND pool AS pick
+        WITH pick, home, mine WHERE pick.base >= cutoff AND $limit > 0
+        WITH pick.node AS u, pick.via AS via_count, pick.names AS via_names,
+             pick.aa AS adamic_adar, pick.base AS base, home, mine
+        CALL (u, mine, home) {{
+            MATCH (u)-[:WROTE]->(:Review)-[:REVIEWS]->(b:Business)-[:LOCATED_IN]->(city:City)
+            WHERE home IS NOT NULL
+            WITH city, count(*) AS visits, count(DISTINCT CASE WHEN b IN mine THEN b END) AS overlap
+            ORDER BY visits DESC, city.city_id
+            RETURN sum(overlap) AS shared_places, head(collect(city)) AS candidate_home
+        }}
+        WITH u, base, via_count, via_names, adamic_adar, shared_places,
+             CASE WHEN home = candidate_home THEN home.name END AS shared_city
+        WITH *, round(base + $places * shared_places
+                  + CASE WHEN shared_city IS NULL THEN 0 ELSE $city_bonus END, 8) AS score
+        ORDER BY score DESC, u.username
+        LIMIT $limit
+        RETURN collect({{{USER_ROW}, via_count: via_count, via_names: via_names,
+                        adamic_adar: adamic_adar, shared_places: shared_places,
+                        shared_city: shared_city, score: score}}) AS users
+    }}
+    RETURN size(pool) AS total, users
+"""
+
+
+def recommend_friends(viewer: str, limit: int = 30) -> Dict[str, Any]:
+    """Rank distinct, exactly two-hop users; return total eligible and top results."""
     viewer = normalize_username(viewer)
     _require_users(viewer)
-    candidates = """
-        MATCH (me:User {username: $viewer})-[:FOLLOWS]->(middle:User)-[:FOLLOWS]->(u:User)
-        WHERE u <> me AND NOT (me)-[:FOLLOWS]->(u)
-    """
-    total = run_read(candidates + " RETURN count(DISTINCT u) AS total", viewer=viewer)[0]["total"]
+    mutual, aa, places = HYBRID_WEIGHTS
+    return run_read(
+        HYBRID_QUERY, viewer=viewer, limit=max(0, int(limit)), mutual=mutual,
+        aa=aa, places=places, city_bonus=CITY_BONUS,
+    )[0]
+
+
+def recommendation_reason(user: Dict[str, Any]) -> str:
+    via = user["via_count"]
+    parts = [f"{via} two-hop {'connection' if via == 1 else 'connections'} via "
+             + ", ".join(user["via_names"])]
+    shared = user["shared_places"]
+    if shared:
+        parts.append(f"both reviewed {shared} {'place' if shared == 1 else 'places'}")
+    if user["shared_city"]:
+        parts.append(f"both review most often in {user['shared_city']}")
+    return f"Score {user['score']:.2f} · " + " · ".join(parts)
+
+
+def onboarding_suggestions(viewer: str, limit: int = 10) -> List[Dict[str, Any]]:
+    """Separate cold-start discovery for users with preferences and fewer than three follows."""
     rows = run_read(
-        candidates
-        + f"""
-        WITH u, count(DISTINCT middle) AS via_count, collect(DISTINCT middle.name)[..3] AS via_names
-        ORDER BY via_count DESC, u.username
+        f"""
+        MATCH (me:User {{username: $viewer}})
+        WHERE COUNT {{ (me)-[:FOLLOWS]->() }} < 3
+        UNWIND me.favorite_categories AS preference
+        MATCH (:Category {{name: preference}})<-[:IN_CATEGORY]-(b:Business)
+              <-[:REVIEWS]-(r:Review)<-[:WROTE]-(u:User)
+        WHERE r.stars >= 4 AND me <> u AND NOT (me)-[:FOLLOWS]->(u)
+        WITH u, count(DISTINCT b) AS matches, collect(DISTINCT preference) AS categories
+        ORDER BY matches DESC, coalesce(u.pagerank, 0) DESC, u.username
         LIMIT $limit
-        RETURN {{{USER_ROW}, via_count: via_count, via_names: via_names}} AS user
+        RETURN {{{USER_ROW}, matches: matches, categories: categories}} AS user
         """,
-        viewer=viewer, limit=limit,
+        viewer=normalize_username(viewer), limit=limit,
     )
-    return {"total": total, "users": [row["user"] for row in rows]}
+    return [row["user"] for row in rows]
 
 
 # ---------- UC-10: View All Users ----------

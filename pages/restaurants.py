@@ -1,7 +1,10 @@
 """Restaurants page: browse real Yelp businesses, read and write reviews (extra feature)."""
 import streamlit as st
 
-from db.businesses import add_review, find_businesses, latest_reviews, list_categories, list_cities
+from db.businesses import (
+    add_review, find_businesses, latest_reviews, list_categories, list_cities,
+    places_followed_users_like, similar_taste_places,
+)
 from db.errors import TasteGraphError
 from ui.common import back_home_button, brand, esc, require_login, setup_page, show_page_message
 
@@ -25,24 +28,39 @@ st.markdown('<div class="restaurant-copy">Real places from the Yelp dataset, bes
 back_home_button("back_home_top")
 show_page_message()
 
+mode = st.radio("Show restaurants", ["Browse all", "Where people I follow eat", "Similar tastes"], horizontal=True)
+social = mode == "Where people I follow eat"
+taste = mode == "Similar tastes"
+
 cities = list_cities(limit=12)
 city_labels = ["All cities"] + [city["label"] for city in cities]
 city_ids = {city["label"]: city["city_id"] for city in cities}
 
 filters = st.columns([1, 1, 1.2])
-city_label = filters[0].selectbox("City", city_labels, index=1 if len(city_labels) > 1 else 0)
+city_label = filters[0].selectbox("City", city_labels, index=0 if social or taste or len(city_labels) == 1 else 1, key=f"city_{mode}")
 city_id = city_ids.get(city_label)
 category = filters[1].selectbox("Cuisine or category", ["All categories"] + list_categories(city_id))
 name = filters[2].text_input("Restaurant name contains", placeholder="e.g. pizza")
 
-results = find_businesses(
-    city_id=city_id,
-    category=None if category == "All categories" else category,
-    name=name,
-    limit=24,
-)
+filters_for_query = dict(city_id=city_id, category=None if category == "All categories" else category, name=name)
+if social:
+    results = places_followed_users_like(user["username"], **filters_for_query)
+    st.caption("Ranked by how many people you follow gave each place 4 or 5 stars.")
+    pins = [b for b in results if b["latitude"] is not None and b["longitude"] is not None]
+    if pins:
+        st.map([{"latitude": b["latitude"], "longitude": b["longitude"]} for b in pins])
+elif taste:
+    st.caption("Places you haven’t reviewed, recommended by people who share your 4+ star favorites.")
+    results = similar_taste_places(user["username"], **filters_for_query)
+else:
+    results = find_businesses(**filters_for_query)
 if not results:
-    st.info("No restaurants match these filters.")
+    if social:
+        st.info("No matching place has a 4+ star review from someone you follow.")
+    elif taste:
+        st.info("No matches yet. Rate a favorite place 4 or 5 stars, or broaden the filters.")
+    else:
+        st.info("No restaurants match these filters.")
 
 columns = st.columns(3)
 for index, business in enumerate(results):
@@ -56,6 +74,13 @@ for index, business in enumerate(results):
             f'<p>{esc(tags)}</p></div>',
             unsafe_allow_html=True,
         )
+        if social:
+            supporters = business["supporters"]
+            label = "person you follow" if supporters == 1 else "people you follow"
+            st.caption(f"#{index + 1} · {supporters} {label} rated this place 4+ stars.")
+        elif taste:
+            st.caption(f"#{index + 1} · People who share your favorites rated this place 4+ stars "
+                       f"({business['supporters']} reviewers).")
         with st.expander("Reviews"):
             for review in latest_reviews(business["business_id"]):
                 st.markdown(f"**{'★' * int(review['stars'])}** by {esc(review['author'])} · {review['date']}")

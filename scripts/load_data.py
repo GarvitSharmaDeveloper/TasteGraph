@@ -30,6 +30,7 @@ sys.path.insert(0, str(PROJECT_ROOT))
 
 from db.connection import NEO4J_DATABASE, get_driver  # noqa: E402
 from db.users import hash_password  # noqa: E402
+from scripts.refresh_pagerank import refresh_pagerank  # noqa: E402
 
 DATA_DIR = PROJECT_ROOT / "data"
 DEMO_PASSWORD = "TasteGraph#2026"  # documented in the README; never shown in the app
@@ -288,6 +289,7 @@ def main() -> None:
     loader.load_in_batches("follows", LOAD_FOLLOWS, read_jsonl(args.data_dir / "cleaned_follows.jsonl"))
     loader.load_in_batches("reviews", LOAD_REVIEWS, read_jsonl(args.data_dir / "cleaned_reviews.jsonl"))
     load_demo_accounts(loader, password_hash)
+    refresh_pagerank()
     print_summary(loader)
 
 

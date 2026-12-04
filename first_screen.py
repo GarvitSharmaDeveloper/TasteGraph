@@ -2,12 +2,19 @@
 import random
 
 import streamlit as st
+from neo4j.exceptions import ServiceUnavailable
 
+from db.businesses import list_categories
 from db.errors import TasteGraphError
 from db.users import authenticate, register_user
 from ui.common import setup_page
 
 setup_page("Welcome", "🍊")
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def signup_categories():
+    return list_categories(limit=80)
 
 
 def go_to_home(user, welcome_kind):
@@ -59,12 +66,17 @@ with left:
                 signup_username = st.text_input("Username *", placeholder="3-30 lowercase letters, numbers or _", key="signup_username")
                 signup_email = st.text_input("Email address *", placeholder="you@example.com", key="signup_email")
                 signup_password = st.text_input("Create a password *", placeholder="8+ characters, uppercase & symbol", type="password", key="signup_password")
+                try:
+                    categories = signup_categories()
+                except ServiceUnavailable:
+                    categories = []
+                favorites = st.multiselect("Three favorite categories (optional)", categories, max_selections=3)
                 signup_bio = st.text_area("Bio (optional)", placeholder="What do you love to eat?", max_chars=240, key="signup_bio")
                 st.caption("Use at least 8 characters, including one uppercase letter and one special symbol. Your username can't be changed later.")
                 signup_submit = st.form_submit_button("Create account", type="primary", use_container_width=True)
             if signup_submit:
                 try:
-                    user = register_user(name, signup_username, signup_email, signup_password, signup_bio)
+                    user = register_user(name, signup_username, signup_email, signup_password, signup_bio, favorites)
                 except TasteGraphError as error:
                     st.error(str(error))
                 else:

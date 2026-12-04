@@ -27,6 +27,13 @@ BUSINESS_ROW = """
 """
 
 
+BUSINESS_FILTERS = """
+    ($city_id IS NULL OR city.city_id = $city_id)
+    AND ($name IS NULL OR toLower(b.name) CONTAINS $name)
+    AND ($category IS NULL OR EXISTS { (b)-[:IN_CATEGORY]->(:Category {name: $category}) })
+"""
+
+
 def list_cities(limit: int = 12) -> List[Dict[str, Any]]:
     """Cities with the most businesses, for the city filter."""
     return run_read(
@@ -63,13 +70,61 @@ def find_businesses(
     rows = run_read(
         f"""
         MATCH (b:Business)-[:LOCATED_IN]->(city:City)
-        WHERE ($city_id IS NULL OR city.city_id = $city_id)
-          AND ($name IS NULL OR toLower(b.name) CONTAINS $name)
-          AND ($category IS NULL OR EXISTS {{ (b)-[:IN_CATEGORY]->(:Category {{name: $category}}) }})
+        WHERE {BUSINESS_FILTERS}
         WITH b, city ORDER BY b.stars DESC, b.review_count DESC LIMIT $limit
         RETURN {{{BUSINESS_ROW}}} AS business
         """,
         city_id=city_id, category=category,
+        name=(name or "").strip().lower() or None, limit=limit,
+    )
+    return [row["business"] for row in rows]
+
+
+def places_followed_users_like(
+    viewer: str, city_id: Optional[str] = None, category: Optional[str] = None,
+    name: Optional[str] = None, limit: int = 24,
+) -> List[Dict[str, Any]]:
+    """Rank businesses by distinct outgoing follows who gave them at least four stars."""
+    rows = run_read(
+        f"""
+        MATCH (:User {{username: $viewer}})-[:FOLLOWS]->(friend:User)
+              -[:WROTE]->(r:Review)-[:REVIEWS]->(b:Business)-[:LOCATED_IN]->(city:City)
+        WHERE r.stars >= 4 AND {BUSINESS_FILTERS}
+        WITH b, city, count(DISTINCT friend) AS supporters
+        ORDER BY supporters DESC, b.stars DESC, b.review_count DESC, b.business_id
+        LIMIT $limit
+        RETURN {{{BUSINESS_ROW}, supporters: supporters, latitude: b.latitude,
+                longitude: b.longitude}} AS business
+        """,
+        viewer=normalize_username(viewer), city_id=city_id, category=category,
+        name=(name or "").strip().lower() or None, limit=limit,
+    )
+    return [row["business"] for row in rows]
+
+
+def similar_taste_places(
+    viewer: str, city_id: Optional[str] = None, category: Optional[str] = None,
+    name: Optional[str] = None, limit: int = 24,
+) -> List[Dict[str, Any]]:
+    """Unreviewed places liked by reviewers who share a 4+ star favorite with the viewer."""
+    rows = run_read(
+        f"""
+        MATCH (me:User {{username: $viewer}})-[:WROTE]->(r:Review)-[:REVIEWS]->(shared:Business)
+        WHERE r.stars >= 4
+        WITH DISTINCT me, shared
+        MATCH (peer:User)-[:WROTE]->(pr:Review)-[:REVIEWS]->(shared)
+        WHERE peer <> me AND pr.stars >= 4
+        WITH me, peer, count(DISTINCT shared) AS affinity
+        MATCH (peer)-[:WROTE]->(pick:Review)-[:REVIEWS]->(b:Business)-[:LOCATED_IN]->(city:City)
+        WHERE pick.stars >= 4 AND NOT EXISTS {{ (me)-[:WROTE]->(:Review)-[:REVIEWS]->(b) }}
+          AND {BUSINESS_FILTERS}
+        WITH DISTINCT peer, affinity, b, city
+        WITH b, city, count(peer) AS supporters, sum(affinity) AS score
+        ORDER BY score DESC, supporters DESC, b.stars DESC, b.business_id
+        LIMIT $limit
+        RETURN {{{BUSINESS_ROW}, supporters: supporters, score: score}} AS business
+        """,
+        viewer=normalize_username(viewer), city_id=city_id, category=category,
         name=(name or "").strip().lower() or None, limit=limit,
     )
     return [row["business"] for row in rows]

@@ -28,6 +28,22 @@ streamlit run first_screen.py
 To use a different Neo4j (for example Neo4j Desktop or Aura), copy `.env.example` to `.env`
 and change the connection settings.
 
+## Friend and restaurant recommendations
+
+**Discover → Friend recommendations** shows exactly two-hop suggestions, with a score
+and the people who connect you. The score combines the number of intermediaries,
+their Adamic–Adar contributions, shared reviewed businesses, and a shared most-reviewed city.
+New users can choose three favorite categories at signup for an additional set of
+suggestions while they follow fewer than three people.
+
+On **Restaurants**, **Browse all** opens by default. **Where people I follow eat**
+shows a map and ranks places by how many people you follow gave them four or five
+stars. **Similar tastes** suggests places you have yet to review, using other reviewers'
+shared favorites. The filters and **Reviews** expander work in all three views.
+
+The loader computes PageRank to break ties among signup suggestions. For an existing
+database, run `python -m scripts.refresh_pagerank` to populate these scores in place.
+
 ## Reproducing the dataset
 Download the Yelp Open Dataset from https://business.yelp.com/data/resources/open-dataset/.
 Place the yelp .json file in the same folder as clean_data.py file. 
