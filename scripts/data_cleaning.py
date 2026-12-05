@@ -2,8 +2,8 @@
 """Rebuild the TasteGraph sample from Yelp's original JSON Lines files.
 
 Usage:
-    python3 rebuild_tastegraph_dataset.py /path/to/yelp_dataset.tar /path/to/output
-    python3 rebuild_tastegraph_dataset.py /path/to/extracted-json /path/to/output
+    python3 scripts/data_cleaning.py /path/to/yelp_dataset.tar /path/to/output
+    python3 scripts/data_cleaning.py /path/to/extracted-json /path/to/output
 
 Requires only Python's standard library. The output directory must not exist.
 Imported Yelp accounts have no passwords or email addresses; the application

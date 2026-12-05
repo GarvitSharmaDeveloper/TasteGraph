@@ -45,14 +45,16 @@ The loader computes PageRank to break ties among signup suggestions. For an exis
 database, run `python -m scripts.refresh_pagerank` to populate these scores in place.
 
 ## Reproducing the dataset
-Download the Yelp Open Dataset from https://business.yelp.com/data/resources/open-dataset/.
-Place the yelp .json file in the same folder as clean_data.py file. 
 
-In terminals, go to that folder, run:
+The cleaned files in `data/` were made by `scripts/data_cleaning.py`. To rebuild them,
+download the JSON version of the Yelp Open Dataset from
+https://business.yelp.com/data/resources/open-dataset/ and unzip it to get
+`yelp_dataset.tar`. Then, from the project folder, run:
 
-    python3 data_cleaning.py ./yelp_dataset.tar ./rebuilt_dataset
+    python3 scripts/data_cleaning.py /path/to/yelp_dataset.tar ./rebuilt_dataset
 
-The output directory with name "rebuilt_dataset" must not already exist. The script creates
+The first argument can also be a folder with the extracted `yelp_academic_dataset_*.json`
+files. The output folder (`rebuilt_dataset` here) must not already exist. The script creates
 cleaned_users.jsonl, cleaned_businesses.jsonl, cleaned_reviews.jsonl,
 cleaned_follows.jsonl, and dataset_manifest.json. It requires only Python's
 standard library.
